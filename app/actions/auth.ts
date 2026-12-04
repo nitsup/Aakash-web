@@ -23,7 +23,7 @@ import { createActionClient } from "@/lib/supabase/server-action";
 import { verifyTurnstileToken } from "@/lib/auth/turnstile";
 
 const loginFailure =
-  "Email or password is incorrect, or sign-in is temporarily unavailable.";
+  "Email or password is incorrect, or sign-in is temporarily unavailable. Check your details and try again.";
 const genericFailure = "We couldn't complete that request. Please try again.";
 const registrationResponse =
   "If registration can proceed, you'll receive an email with the next steps.";
@@ -140,7 +140,11 @@ export async function loginAction(
 
   return {
     ok: true,
-    redirectTo: safeRedirectPath(nextPath, ["/account"], "/account"),
+    redirectTo: safeRedirectPath(
+      nextPath,
+      ["/account", "/dashboard"],
+      "/dashboard",
+    ),
   };
 }
 
@@ -170,7 +174,7 @@ export async function signupAction(
     }
 
     const callback = new URL("/auth/confirm", getAppSiteUrl());
-    callback.searchParams.set("next", "/account");
+    callback.searchParams.set("next", "/dashboard");
     const supabase = await createActionClient();
     const { data } = await supabase.auth.signUp({
       email: parsed.data.email,

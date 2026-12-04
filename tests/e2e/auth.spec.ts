@@ -19,6 +19,14 @@ test("anonymous visitors are redirected from the protected account page", async 
   await expect(page).toHaveURL(/\/login\?next=/);
 });
 
+test("anonymous visitors are redirected from the protected dashboard", async ({
+  page,
+}) => {
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/login\?next=/);
+  expect(new URL(page.url()).searchParams.get("next")).toBe("/dashboard");
+});
+
 test("a verified user can sign in and sign out", async ({ page }) => {
   test.skip(
     !email || !password,
@@ -32,7 +40,7 @@ test("a verified user can sign in and sign out", async ({ page }) => {
     timeout: 30_000,
   });
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL(/\/dashboard$/);
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login$/);
 });

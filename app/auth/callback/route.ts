@@ -35,8 +35,8 @@ export async function GET(request: NextRequest) {
 
   const nextPath = safeRedirectPath(
     request.nextUrl.searchParams.get("next"),
-    ["/account"],
-    "/account",
+    ["/account", "/dashboard"],
+    "/dashboard",
   );
   return redirectTo(nextPath);
 }

@@ -12,7 +12,11 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const params = await searchParams;
   const nextValue = Array.isArray(params.next) ? undefined : params.next;
   const errorValue = Array.isArray(params.error) ? undefined : params.error;
-  const nextPath = safeRedirectPath(nextValue, ["/account"], "/account");
+  const nextPath = safeRedirectPath(
+    nextValue,
+    ["/account", "/dashboard"],
+    "/dashboard",
+  );
   const initialMessage =
     errorValue === "logout"
       ? "We couldn't complete sign out. Please try again."

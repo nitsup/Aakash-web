@@ -1,7 +1,8 @@
-export type AuthDestination = "/account" | "/reset-password";
+export type AuthDestination = "/account" | "/dashboard" | "/reset-password";
 
 const AUTH_DESTINATIONS = [
   "/account",
+  "/dashboard",
   "/reset-password",
 ] as const satisfies readonly AuthDestination[];
 

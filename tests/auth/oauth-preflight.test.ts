@@ -59,6 +59,7 @@ describe("Google OAuth server preflight", () => {
       "203.0.113.12",
     );
     expect(mocks.verifyTurnstileToken).toHaveBeenCalledWith("valid-token");
+    expect(mocks.verifyTurnstileToken).toHaveBeenCalledTimes(1);
   });
 
   it("rejects cross-origin requests and malformed or duplicate fields", async () => {

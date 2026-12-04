@@ -64,7 +64,20 @@ describe("authentication callbacks", () => {
 
     expect(exchangeCodeMock).toHaveBeenCalledWith("one-time-code");
     expect(response.headers.get("location")).toBe(
-      "https://site.example.test/account",
+      "https://site.example.test/dashboard",
+    );
+  });
+
+  it("allows a safe dashboard destination after OAuth code exchange", async () => {
+    const response = await callbackGet(
+      new NextRequest(
+        "https://site.example.test/auth/callback?code=one-time-code&next=%2Fdashboard",
+      ),
+    );
+
+    expect(exchangeCodeMock).toHaveBeenCalledWith("one-time-code");
+    expect(response.headers.get("location")).toBe(
+      "https://site.example.test/dashboard",
     );
   });
 
@@ -144,6 +157,22 @@ describe("authentication callbacks", () => {
     });
     expect(response.headers.get("location")).toBe(
       "https://site.example.test/reset-password",
+    );
+  });
+
+  it("allows verified email confirmation to continue to the dashboard", async () => {
+    const response = await confirmGet(
+      new NextRequest(
+        "https://site.example.test/auth/confirm?token_hash=opaque&type=email&next=%2Fdashboard",
+      ),
+    );
+
+    expect(verifyOtpMock).toHaveBeenCalledWith({
+      token_hash: "opaque",
+      type: "email",
+    });
+    expect(response.headers.get("location")).toBe(
+      "https://site.example.test/dashboard",
     );
   });
 

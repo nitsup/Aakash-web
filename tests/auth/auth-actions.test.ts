@@ -126,7 +126,7 @@ describe("server-side authentication actions", () => {
       "//attacker.example",
     );
 
-    expect(result).toEqual({ ok: true, redirectTo: "/account" });
+    expect(result).toEqual({ ok: true, redirectTo: "/dashboard" });
     expect(mocks.reservePasswordLogin).toHaveBeenCalledWith(
       "person+tag@example.test",
       "203.0.113.12",
@@ -136,6 +136,7 @@ describe("server-side authentication actions", () => {
       password: "correct horse battery staple",
       options: { captchaToken: "valid-captcha-token" },
     });
+    expect(mocks.verifyTurnstileToken).not.toHaveBeenCalled();
     expect(mocks.getUser).toHaveBeenCalledTimes(1);
     expect(mocks.finishPasswordLogin).toHaveBeenCalledWith(
       "person+tag@example.test",
@@ -156,7 +157,7 @@ describe("server-side authentication actions", () => {
     expect(result).toEqual({
       ok: false,
       error:
-        "Email or password is incorrect, or sign-in is temporarily unavailable.",
+        "Email or password is incorrect, or sign-in is temporarily unavailable. Check your details and try again.",
     });
     expect(JSON.stringify(result)).not.toContain("provider detail");
     expect(mocks.finishPasswordLogin).toHaveBeenCalledWith(
@@ -248,6 +249,32 @@ describe("server-side authentication actions", () => {
     expect(JSON.stringify([signup, recovery])).not.toContain(
       "account enumeration detail",
     );
+    expect(mocks.signUp).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: expect.objectContaining({
+          captchaToken: "valid-captcha-token",
+          emailRedirectTo:
+            "https://site.example.test/auth/confirm?next=%2Fdashboard",
+        }),
+      }),
+    );
+    expect(mocks.resetPasswordForEmail).toHaveBeenCalledWith(
+      "person@example.test",
+      expect.objectContaining({ captchaToken: "valid-captcha-token" }),
+    );
+    expect(mocks.checkEndpointRateLimit).toHaveBeenNthCalledWith(
+      1,
+      "signup",
+      "person@example.test",
+      "203.0.113.12",
+    );
+    expect(mocks.checkEndpointRateLimit).toHaveBeenNthCalledWith(
+      2,
+      "recovery",
+      "person@example.test",
+      "203.0.113.12",
+    );
+    expect(mocks.verifyTurnstileToken).not.toHaveBeenCalled();
   });
 
   it("does not call Supabase when signup or recovery is rate limited", async () => {
@@ -301,6 +328,7 @@ describe("server-side authentication actions", () => {
     expect(mocks.verifyTurnstileToken).toHaveBeenCalledWith(
       "valid-captcha-token",
     );
+    expect(mocks.verifyTurnstileToken).toHaveBeenCalledTimes(1);
     expect(mocks.updateUser).toHaveBeenCalledWith({
       password: "a-new-secure-password-123",
     });

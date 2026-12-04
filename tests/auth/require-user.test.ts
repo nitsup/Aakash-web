@@ -35,6 +35,19 @@ describe("requireUser", () => {
     await expect(requireUser()).rejects.toThrow("redirect:/login?next=%2Faccount");
   });
 
+  it("preserves the protected dashboard destination when redirecting anonymous users", async () => {
+    createClientMock.mockResolvedValue({
+      auth: {
+        getClaims: vi.fn().mockResolvedValue({ data: { claims: null }, error: null }),
+        getUser: vi.fn(),
+      },
+    });
+
+    await expect(requireUser("/dashboard")).rejects.toThrow(
+      "redirect:/login?next=%2Fdashboard",
+    );
+  });
+
   it("returns an identity verified by claims and Auth", async () => {
     createClientMock.mockResolvedValue({
       auth: {

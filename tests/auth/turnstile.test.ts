@@ -58,6 +58,50 @@ describe("server-side Turnstile verification", () => {
     await expect(verifyTurnstileToken("challenge-token")).resolves.toBe(false);
   });
 
+  it.each(["invalid-input-response", "timeout-or-duplicate"])(
+    "rejects a provider-reported invalid, expired, or reused token (%s)",
+    async (errorCode) => {
+      fetchMock.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          success: false,
+          "error-codes": [errorCode],
+        }),
+      });
+
+      await expect(
+        verifyTurnstileToken("single-use-token"),
+      ).resolves.toBe(false);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("accepts a single-use token once and rejects its reuse", async () => {
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          success: true,
+          hostname: "site.example.test",
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          success: false,
+          "error-codes": ["timeout-or-duplicate"],
+        }),
+      });
+
+    await expect(
+      verifyTurnstileToken("single-use-token"),
+    ).resolves.toBe(true);
+    await expect(
+      verifyTurnstileToken("single-use-token"),
+    ).resolves.toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("fails closed when the secret or token is invalid", async () => {
     vi.stubEnv("TURNSTILE_SECRET_KEY", "");
     await expect(verifyTurnstileToken("challenge-token")).resolves.toBe(false);

@@ -5,6 +5,9 @@ describe("safeRedirectPath", () => {
   it("allows only configured same-site destinations", () => {
     expect(safeRedirectPath("/account")).toBe("/account");
     expect(
+      safeRedirectPath("/dashboard", ["/account", "/dashboard"], "/dashboard"),
+    ).toBe("/dashboard");
+    expect(
       safeRedirectPath("/reset-password", ["/reset-password"], "/account"),
     ).toBe("/reset-password");
   });
@@ -15,6 +18,7 @@ describe("safeRedirectPath", () => {
     "/\\attacker.example",
     "/account?next=https://attacker.example",
     "/account#external",
+    "/dashboard?next=https://attacker.example",
     "/%2f%2fattacker.example",
     "/%ZZ",
     "/missing",

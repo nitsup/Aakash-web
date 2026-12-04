@@ -13,7 +13,7 @@ describe("Supabase PKCE cookie persistence", () => {
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: "https://site.example.test/auth/callback?next=%2Faccount",
+        redirectTo: "https://site.example.test/auth/callback?next=%2Fdashboard",
         skipBrowserRedirect: true,
       },
     });

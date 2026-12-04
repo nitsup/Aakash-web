@@ -66,7 +66,7 @@ describe("Google sign-in", () => {
         provider: "google",
         options: {
           redirectTo:
-            "https://site.example.test/auth/callback?next=%2Faccount",
+            "https://site.example.test/auth/callback?next=%2Fdashboard",
         },
       });
     });

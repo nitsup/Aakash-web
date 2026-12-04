@@ -48,7 +48,7 @@ export function GoogleSignInButton({
       }
 
       const callback = new URL("/auth/callback", getAppSiteUrl());
-      callback.searchParams.set("next", "/account");
+      callback.searchParams.set("next", "/dashboard");
 
       const { error } = await createClient().auth.signInWithOAuth({
         provider: "google",

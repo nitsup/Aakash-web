@@ -25,8 +25,8 @@ export async function GET(request: NextRequest) {
   const isRecovery = type === "recovery";
   const nextPath = safeRedirectPath(
     request.nextUrl.searchParams.get("next"),
-    isRecovery ? ["/reset-password"] : ["/account"],
-    isRecovery ? "/reset-password" : "/account",
+    isRecovery ? ["/reset-password"] : ["/account", "/dashboard"],
+    isRecovery ? "/reset-password" : "/dashboard",
   );
 
   let verificationFailed = false;

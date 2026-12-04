@@ -183,4 +183,40 @@ describe("Upstash distributed rate limiter", () => {
       ),
     ).rejects.toBeInstanceOf(limiter.RateLimitUnavailable);
   });
+
+  it("fails closed when any required Redis credential is missing or invalid", async () => {
+    const limiter = await import("@/lib/auth/rate-limit");
+
+    for (const [name, value] of [
+      ["UPSTASH_REDIS_REST_URL", ""],
+      ["UPSTASH_REDIS_REST_TOKEN", ""],
+      ["AUTH_RATE_LIMIT_HMAC_KEY", "short"],
+    ]) {
+      vi.stubEnv(name, value);
+
+      await expect(
+        limiter.checkEndpointRateLimit(
+          "signup",
+          "person@example.test",
+          "203.0.113.8",
+        ),
+      ).rejects.toBeInstanceOf(limiter.RateLimitUnavailable);
+    }
+
+    expect(evalMock).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when failure finalization cannot reach Redis", async () => {
+    const limiter = await import("@/lib/auth/rate-limit");
+    evalMock.mockRejectedValueOnce(new Error("Redis unavailable"));
+
+    await expect(
+      limiter.finishPasswordLogin(
+        "person@example.test",
+        "203.0.113.8",
+        "attempt-id",
+        "failed",
+      ),
+    ).rejects.toBeInstanceOf(limiter.RateLimitUnavailable);
+  });
 });
