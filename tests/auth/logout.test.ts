@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("server-only", () => ({}));
+
 const { createActionClientMock, signOutMock, redirectMock } = vi.hoisted(() => ({
   createActionClientMock: vi.fn(),
   signOutMock: vi.fn(),
@@ -34,6 +36,18 @@ describe("signOutAction", () => {
 
   it("reports logout failures through a safe fixed route", async () => {
     signOutMock.mockResolvedValue({ error: new Error("provider detail") });
+
+    await expect(signOutAction()).rejects.toThrow("redirect:/login?error=logout");
+  });
+
+  it("reports thrown logout failures through the same safe route", async () => {
+    signOutMock.mockRejectedValue(new Error("provider detail"));
+
+    await expect(signOutAction()).rejects.toThrow("redirect:/login?error=logout");
+  });
+
+  it("reports client initialization failures without leaking details", async () => {
+    createActionClientMock.mockRejectedValue(new Error("internal detail"));
 
     await expect(signOutAction()).rejects.toThrow("redirect:/login?error=logout");
   });

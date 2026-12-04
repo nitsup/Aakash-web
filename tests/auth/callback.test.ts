@@ -161,4 +161,20 @@ describe("authentication callbacks", () => {
     );
     expect(response.headers.get("location")).not.toContain("secret-value");
   });
+
+  it("handles thrown confirmation verification failures generically", async () => {
+    verifyOtpMock.mockRejectedValue(new Error("internal verification detail"));
+
+    const response = await confirmGet(
+      new NextRequest(
+        "https://site.example.test/auth/confirm?token_hash=secret-value&type=recovery",
+      ),
+    );
+
+    expect(response.headers.get("location")).toBe(
+      "https://site.example.test/login?error=verification",
+    );
+    expect(response.headers.get("location")).not.toContain("secret-value");
+    expect(response.headers.get("location")).not.toContain("internal");
+  });
 });

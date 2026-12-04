@@ -251,7 +251,14 @@ export function AuthForm({ mode, nextPath, initialMessage }: AuthFormProps) {
           <div className="auth-divider" aria-hidden="true">
             <span>or</span>
           </div>
-          <GoogleSignInButton disabled={pending} />
+          <GoogleSignInButton
+            disabled={pending}
+            captchaToken={captchaToken}
+            onAttemptComplete={() => {
+              setCaptchaToken(null);
+              setCaptchaResetKey((current) => current + 1);
+            }}
+          />
         </>
       )}
 

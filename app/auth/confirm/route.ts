@@ -29,13 +29,19 @@ export async function GET(request: NextRequest) {
     isRecovery ? "/reset-password" : "/account",
   );
 
-  const supabase = await createActionClient();
-  const { error } = await supabase.auth.verifyOtp({
-    token_hash: tokenHash,
-    type,
-  });
+  let verificationFailed = false;
+  try {
+    const supabase = await createActionClient();
+    const { error } = await supabase.auth.verifyOtp({
+      token_hash: tokenHash,
+      type,
+    });
+    verificationFailed = Boolean(error);
+  } catch {
+    verificationFailed = true;
+  }
 
-  if (error) {
+  if (verificationFailed) {
     return redirectTo("/login?error=verification");
   }
 

@@ -180,6 +180,35 @@ describe("server-side authentication actions", () => {
     expect(mocks.signInWithPassword).not.toHaveBeenCalled();
   });
 
+  it("signs out if the verified identity does not match the login response", async () => {
+    mocks.getUser.mockResolvedValue({
+      data: {
+        user: { id: "different-user-id", email_confirmed_at: "2026-01-01" },
+      },
+      error: null,
+    });
+
+    const result = await loginAction(loginForm());
+
+    expect(result.ok).toBe(false);
+    expect(mocks.signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(mocks.finishPasswordLogin).toHaveBeenCalledWith(
+      "person@example.test",
+      "203.0.113.12",
+      "attempt-1",
+      "neutral",
+    );
+  });
+
+  it("fails closed and signs out when the login counter cannot be finalized", async () => {
+    mocks.finishPasswordLogin.mockRejectedValue(new Error("Redis unavailable"));
+
+    const result = await loginAction(loginForm());
+
+    expect(result.ok).toBe(false);
+    expect(mocks.signOut).toHaveBeenCalledWith({ scope: "local" });
+  });
+
   it("uses generic signup and recovery responses for provider failures", async () => {
     mocks.signUp.mockResolvedValue({
       data: { session: null },
@@ -221,6 +250,34 @@ describe("server-side authentication actions", () => {
     );
   });
 
+  it("does not call Supabase when signup or recovery is rate limited", async () => {
+    mocks.checkEndpointRateLimit.mockResolvedValue({ allowed: false });
+
+    const signup = await signupAction(
+      formData({
+        email: "person@example.test",
+        password: "a-secure-password-123",
+        confirmPassword: "a-secure-password-123",
+        captchaToken: "valid-captcha-token",
+      }),
+    );
+    const recovery = await recoveryAction(
+      formData({
+        email: "person@example.test",
+        captchaToken: "valid-captcha-token",
+      }),
+    );
+
+    expect(signup.ok && signup.message).toBe(
+      "If registration can proceed, you'll receive an email with the next steps.",
+    );
+    expect(recovery.ok && recovery.message).toBe(
+      "If an account can receive a recovery email, it will arrive shortly.",
+    );
+    expect(mocks.signUp).not.toHaveBeenCalled();
+    expect(mocks.resetPasswordForEmail).not.toHaveBeenCalled();
+  });
+
   it("requires a verified user and applies limits before updating a password", async () => {
     const unauthorized = new Error("redirect:/login");
     mocks.requireUser.mockRejectedValueOnce(unauthorized);
@@ -247,5 +304,19 @@ describe("server-side authentication actions", () => {
     expect(mocks.updateUser).toHaveBeenCalledWith({
       password: "a-new-secure-password-123",
     });
+  });
+
+  it("rejects password updates when server-side CAPTCHA verification fails", async () => {
+    mocks.verifyTurnstileToken.mockResolvedValue(false);
+    const values = formData({
+      password: "a-new-secure-password-123",
+      confirmPassword: "a-new-secure-password-123",
+      captchaToken: "invalid-token",
+    });
+
+    const result = await passwordUpdateAction(values);
+
+    expect(result.ok).toBe(false);
+    expect(mocks.updateUser).not.toHaveBeenCalled();
   });
 });

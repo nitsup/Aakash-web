@@ -13,8 +13,8 @@ This repository contains one Next.js App Router application at its root.
    `http://localhost:3000`.
 
 Email/password authentication uses Supabase Auth. Email confirmation must be
-enabled in the Supabase dashboard. Supabase client-side CAPTCHA protection must
-also be enabled with Cloudflare Turnstile before the auth forms can be used.
+enabled in the Supabase dashboard. Supabase Auth CAPTCHA protection must also
+be enabled with Cloudflare Turnstile before email authentication can be used.
 
 ## Authentication configuration
 
@@ -78,12 +78,16 @@ to five failed attempts per normalized-email-hash/trusted-IP pair in 15 minutes,
 then applies a 20-minute pair cooldown. A separate IP bucket limits password
 spraying to 30 failures in 15 minutes, followed by a 20-minute cooldown.
 Signup, recovery, and authenticated password-update requests have separate
-subject/IP limits. Redis keys contain HMAC-derived identifiers, not raw email
+subject/IP limits. Google initiation uses a same-origin server preflight with
+Turnstile verification and an IP limit before the existing browser-side PKCE
+flow begins. Redis keys contain HMAC-derived identifiers, not raw email
 addresses, passwords, user IDs, or IP addresses.
 
 **Important limitation:** Supabase Auth's public endpoint remains directly
 accessible. Requests made directly to Supabase bypass this application's
-custom Redis counters and password-update CAPTCHA check. Supabase's native
+custom Redis counters and password-update CAPTCHA check. The Google preflight
+protects requests through this app but cannot restrict direct Supabase OAuth
+authorization requests. Supabase's native
 Auth limits and dashboard CAPTCHA are additional provider-side controls, but
 they do not implement the application's exact five-failure account/IP cooldown.
 This project does not claim that the custom cooldown is globally enforced.

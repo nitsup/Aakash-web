@@ -84,6 +84,83 @@ describe("Upstash distributed rate limiter", () => {
     expect(keys.join(" ")).not.toContain("198.51.100.9");
   });
 
+  it("isolates email/IP pairs while sharing only the IP spray bucket", async () => {
+    const limiter = await import("@/lib/auth/rate-limit");
+
+    await limiter.reservePasswordLogin("first@example.test", "203.0.113.8");
+    await limiter.reservePasswordLogin("second@example.test", "203.0.113.8");
+    const firstKeys = evalMock.mock.calls[0][1] as string[];
+    const secondKeys = evalMock.mock.calls[1][1] as string[];
+
+    expect(firstKeys[0]).not.toBe(secondKeys[0]);
+    expect(firstKeys[3]).toBe(secondKeys[3]);
+    expect(firstKeys[5]).toBe(secondKeys[5]);
+
+    await limiter.reservePasswordLogin("second@example.test", "203.0.113.9");
+    const otherIpKeys = evalMock.mock.calls[2][1] as string[];
+    expect(secondKeys[0]).not.toBe(otherIpKeys[0]);
+    expect(secondKeys[3]).not.toBe(otherIpKeys[3]);
+  });
+
+  it("uses distinct approved limits for signup, recovery, and password updates", async () => {
+    const limiter = await import("@/lib/auth/rate-limit");
+    const now = 1_800_000_000_000;
+
+    await limiter.checkEndpointRateLimit(
+      "signup",
+      "person@example.test",
+      "203.0.113.2",
+      now,
+    );
+    await limiter.checkEndpointRateLimit(
+      "recovery",
+      "person@example.test",
+      "203.0.113.2",
+      now,
+    );
+    await limiter.checkEndpointRateLimit(
+      "password-update",
+      "verified-user",
+      "203.0.113.2",
+      now,
+    );
+    await limiter.checkEndpointRateLimit(
+      "oauth",
+      "203.0.113.2",
+      "203.0.113.2",
+      now,
+    );
+
+    expect(evalMock.mock.calls[0][2]).toEqual([
+      now,
+      60 * 60 * 1000,
+      5,
+      20,
+      expect.any(String),
+    ]);
+    expect(evalMock.mock.calls[1][2]).toEqual([
+      now,
+      60 * 60 * 1000,
+      3,
+      10,
+      expect.any(String),
+    ]);
+    expect(evalMock.mock.calls[2][2]).toEqual([
+      now,
+      60 * 60 * 1000,
+      5,
+      10,
+      expect.any(String),
+    ]);
+    expect(evalMock.mock.calls[3][2]).toEqual([
+      now,
+      15 * 60 * 1000,
+      10,
+      30,
+      expect.any(String),
+    ]);
+  });
+
   it("fails closed when Redis is missing or times out", async () => {
     const limiter = await import("@/lib/auth/rate-limit");
     vi.stubEnv("UPSTASH_REDIS_REST_URL", "");

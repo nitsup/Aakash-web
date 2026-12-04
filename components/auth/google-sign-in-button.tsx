@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/client";
 
 type GoogleSignInButtonProps = {
   disabled?: boolean;
+  captchaToken: string | null;
+  onAttemptComplete: () => void;
 };
 
 const genericFailure =
@@ -13,6 +15,8 @@ const genericFailure =
 
 export function GoogleSignInButton({
   disabled = false,
+  captchaToken,
+  onAttemptComplete,
 }: GoogleSignInButtonProps) {
   const [pending, setPending] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -20,9 +24,29 @@ export function GoogleSignInButton({
 
   async function handleSignIn() {
     setErrorMessage("");
+    if (!captchaToken) {
+      setErrorMessage("Complete the bot-protection check before continuing.");
+      return;
+    }
+
     setPending(true);
 
     try {
+      const preflight = await fetch("/auth/google/preflight", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ captchaToken }),
+        cache: "no-store",
+      });
+
+      if (!preflight.ok) {
+        setErrorMessage(genericFailure);
+        return;
+      }
+
       const callback = new URL("/auth/callback", getAppSiteUrl());
       callback.searchParams.set("next", "/account");
 
@@ -38,6 +62,7 @@ export function GoogleSignInButton({
       setErrorMessage(genericFailure);
     } finally {
       setPending(false);
+      onAttemptComplete();
     }
   }
 
@@ -57,7 +82,7 @@ export function GoogleSignInButton({
         className="oauth-button"
         type="button"
         onClick={handleSignIn}
-        disabled={disabled || pending || !hasSiteUrl}
+        disabled={disabled || pending || !hasSiteUrl || !captchaToken}
         aria-busy={pending}
       >
         {pending ? "Connecting to Google…" : "Continue with Google"}

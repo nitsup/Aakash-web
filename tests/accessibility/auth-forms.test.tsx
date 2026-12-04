@@ -3,6 +3,13 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("server-only", () => ({}));
+vi.mock("@/app/actions/auth", () => ({
+  loginAction: vi.fn(),
+  passwordUpdateAction: vi.fn(),
+  recoveryAction: vi.fn(),
+  signupAction: vi.fn(),
+}));
 vi.mock("@marsidev/react-turnstile", () => ({
   Turnstile: () => <div aria-label="Bot protection challenge" />,
 }));

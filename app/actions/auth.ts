@@ -276,10 +276,16 @@ export async function passwordUpdateAction(
 }
 
 export async function signOutAction() {
-  const supabase = await createActionClient();
-  const { error } = await supabase.auth.signOut({ scope: "local" });
+  let signOutFailed = false;
+  try {
+    const supabase = await createActionClient();
+    const { error } = await supabase.auth.signOut({ scope: "local" });
+    signOutFailed = Boolean(error);
+  } catch {
+    signOutFailed = true;
+  }
 
-  if (error) {
+  if (signOutFailed) {
     redirect("/login?error=logout");
   }
 

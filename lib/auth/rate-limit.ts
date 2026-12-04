@@ -11,6 +11,11 @@ const loginIpLimit = 30;
 const endpointPolicies = {
   signup: { windowMs: 60 * 60 * 1000, subjectLimit: 5, ipLimit: 20 },
   recovery: { windowMs: 60 * 60 * 1000, subjectLimit: 3, ipLimit: 10 },
+  oauth: {
+    windowMs: 15 * 60 * 1000,
+    subjectLimit: 10,
+    ipLimit: 30,
+  },
   "password-update": {
     windowMs: 60 * 60 * 1000,
     subjectLimit: 5,
