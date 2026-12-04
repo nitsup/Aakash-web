@@ -4,7 +4,12 @@ export function SiteHeader() {
       <a className="wordmark" href="/" aria-label="Aakash Dixit home">
         AAKASH DIXIT
       </a>
-      <span className="header-note">A new chapter is in progress</span>
+      <div className="header-actions">
+        <span className="header-note">A new chapter is in progress</span>
+        <a className="header-link" href="/login">
+          Sign in
+        </a>
+      </div>
     </header>
   );
 }

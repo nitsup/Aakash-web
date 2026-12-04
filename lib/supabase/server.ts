@@ -13,10 +13,10 @@ export async function createClient() {
       getAll() {
         return cookieStore.getAll();
       },
-      setAll(cookiesToSet) {
-        for (const { name, value, options } of cookiesToSet) {
-          cookieStore.set(name, value, options);
-        }
+      setAll() {
+        throw new Error(
+          "Supabase session cookies must be written by proxy.ts, a Server Action, or a Route Handler.",
+        );
       },
     },
   });
