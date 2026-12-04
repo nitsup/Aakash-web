@@ -40,9 +40,36 @@ In Supabase Auth:
    email sender has restrictive delivery limits.
 
 The app implements email confirmation and recovery using server-side token-hash
-verification. `/auth/callback` also supports PKCE code exchange. Google OAuth,
-phone OTP, MFA, profiles, and database policies are not enabled or implemented
-in this phase. No application database tables are created.
+verification. `/auth/callback` exchanges PKCE authorization codes for Google
+sign-in.
+
+### Google sign-in
+
+1. Create a Google Cloud web OAuth client. Configure the app's exact origins
+   under authorized JavaScript origins, and add the callback URI shown by the
+   Supabase Google provider settings under authorized redirect URIs.
+2. Enable Google in Supabase Auth and enter the Google client ID and secret in
+   the Supabase dashboard. Keep the client secret out of this application and
+   its browser environment.
+3. Use only the `openid`, `email`, and `profile` scopes required for sign-in.
+4. Keep the app's canonical origin and `/auth/callback` destinations in the
+   Supabase Site URL and redirect allowlist. The app always returns successful
+   Google authentication to `/account`.
+
+Supabase Auth automatically links identities with matching email addresses.
+The app does not implement manual account linking or merge application data.
+Test matching verified emails and unconfirmed-email cases in an isolated
+Supabase project before enabling this provider for production; the behavior is
+provider-managed and is not asserted as secure without that testing.
+
+MFA, profiles, and database policies are not enabled or implemented in this
+phase. No application database tables are created.
+
+### Private SQL workspace
+
+`private-sql/` is intentionally ignored by Git. Keep future profile,
+widget-layout, and RLS snippets there for manual review and pasting into the
+Supabase SQL Editor. Do not treat these snippets as migrations.
 
 ## Tests
 

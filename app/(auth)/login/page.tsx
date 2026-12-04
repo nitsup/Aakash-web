@@ -16,7 +16,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const initialMessage =
     errorValue === "logout"
       ? "We couldn't complete sign out. Please try again."
-      : errorValue === "callback" || errorValue === "verification"
+      : errorValue === "oauth"
+        ? "Google sign-in was cancelled or couldn't be completed. Please try again."
+        : errorValue === "callback" || errorValue === "verification"
         ? "That sign-in link is invalid or has expired. Request a new one."
         : undefined;
 

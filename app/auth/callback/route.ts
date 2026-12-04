@@ -11,16 +11,26 @@ function redirectTo(path: string) {
 }
 
 export async function GET(request: NextRequest) {
-  const code = request.nextUrl.searchParams.get("code");
-  if (!code || code.length > 4096) {
-    return redirectTo("/login?error=callback");
+  if (request.nextUrl.searchParams.has("error")) {
+    return redirectTo("/login?error=oauth");
   }
 
-  const supabase = await createActionClient();
-  const { error } = await supabase.auth.exchangeCodeForSession(code);
+  const code = request.nextUrl.searchParams.get("code");
+  if (!code || code.length > 4096) {
+    return redirectTo("/login?error=oauth");
+  }
 
-  if (error) {
-    return redirectTo("/login?error=callback");
+  let exchangeFailed = false;
+  try {
+    const supabase = await createActionClient();
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    exchangeFailed = Boolean(error);
+  } catch {
+    exchangeFailed = true;
+  }
+
+  if (exchangeFailed) {
+    return redirectTo("/login?error=oauth");
   }
 
   const nextPath = safeRedirectPath(

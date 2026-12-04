@@ -36,8 +36,22 @@ describe("authentication callbacks", () => {
     );
 
     expect(response.headers.get("location")).toBe(
-      "https://site.example.test/login?error=callback",
+      "https://site.example.test/login?error=oauth",
     );
+    expect(createActionClientMock).not.toHaveBeenCalled();
+  });
+
+  it("handles provider cancellation without reflecting provider details", async () => {
+    const response = await callbackGet(
+      new NextRequest(
+        "https://site.example.test/auth/callback?error=access_denied&error_description=Sensitive+provider+detail",
+      ),
+    );
+
+    expect(response.headers.get("location")).toBe(
+      "https://site.example.test/login?error=oauth",
+    );
+    expect(response.headers.get("location")).not.toContain("Sensitive");
     expect(createActionClientMock).not.toHaveBeenCalled();
   });
 
@@ -64,16 +78,50 @@ describe("authentication callbacks", () => {
     );
 
     expect(response.headers.get("location")).toBe(
-      "https://site.example.test/login?error=callback",
+      "https://site.example.test/login?error=oauth",
     );
     expect(response.headers.get("location")).not.toContain("one-time-code");
     expect(response.headers.get("referrer-policy")).toBe("no-referrer");
   });
 
+  it("redirects safely when creating the callback client throws", async () => {
+    createActionClientMock.mockRejectedValueOnce(
+      new Error("internal callback details"),
+    );
+
+    const response = await callbackGet(
+      new NextRequest(
+        "https://site.example.test/auth/callback?code=one-time-code",
+      ),
+    );
+
+    expect(response.headers.get("location")).toBe(
+      "https://site.example.test/login?error=oauth",
+    );
+    expect(response.headers.get("location")).not.toContain("internal");
+  });
+
+  it("redirects safely when exchanging the callback code throws", async () => {
+    exchangeCodeMock.mockRejectedValueOnce(
+      new Error("internal exchange details"),
+    );
+
+    const response = await callbackGet(
+      new NextRequest(
+        "https://site.example.test/auth/callback?code=one-time-code",
+      ),
+    );
+
+    expect(response.headers.get("location")).toBe(
+      "https://site.example.test/login?error=oauth",
+    );
+    expect(response.headers.get("location")).not.toContain("internal");
+  });
+
   it("rejects unsupported token-hash verification types", async () => {
     const response = await confirmGet(
       new NextRequest(
-        "https://site.example.test/auth/confirm?token_hash=opaque&type=sms",
+        "https://site.example.test/auth/confirm?token_hash=opaque&type=magiclink",
       ),
     );
 

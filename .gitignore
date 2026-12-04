@@ -18,6 +18,7 @@ coverage/
 playwright-report/
 test-results/
 blob-report/
+/private-sql/
 
 # Logs
 *.log

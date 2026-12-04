@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { safeRedirectPath } from "@/lib/auth/redirects";
 import { getAppSiteUrl, getTurnstileSiteKey } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/client";
+import { GoogleSignInButton } from "./google-sign-in-button";
 import { TurnstileField } from "./turnstile-field";
 
 type AuthMode = "login" | "signup" | "forgot-password" | "reset-password";
@@ -264,6 +265,15 @@ export function AuthForm({ mode, nextPath, initialMessage }: AuthFormProps) {
       <button className="auth-submit" type="submit" disabled={submitDisabled}>
         {pending ? "Please wait…" : submitLabel}
       </button>
+
+      {(mode === "login" || mode === "signup") && (
+        <>
+          <div className="auth-divider" aria-hidden="true">
+            <span>or</span>
+          </div>
+          <GoogleSignInButton disabled={pending} />
+        </>
+      )}
 
       <nav className="auth-links" aria-label="Account options">
         {mode === "login" && (

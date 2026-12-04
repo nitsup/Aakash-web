@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@marsidev/react-turnstile", () => ({
   Turnstile: () => <div aria-label="Bot protection challenge" />,
@@ -10,6 +10,11 @@ vi.mock("@marsidev/react-turnstile", () => ({
 import { AuthForm } from "@/components/auth/auth-form";
 
 describe("authentication form accessibility", () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllEnvs();
+  });
+
   beforeEach(() => {
     vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "test-site-key");
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://site.example.test");
@@ -24,4 +29,14 @@ describe("authentication form accessibility", () => {
       screen.getByRole("button", { name: "Sign in" }).hasAttribute("disabled"),
     ).toBe(true);
   });
+
+  it.each(["login", "signup"] as const)(
+    "exposes an accessible Google sign-in action on the %s form",
+    (mode) => {
+      render(<AuthForm mode={mode} />);
+      expect(
+        screen.getByRole("button", { name: "Continue with Google" }),
+      ).toBeTruthy();
+    },
+  );
 });
