@@ -18,12 +18,30 @@ also be enabled with Cloudflare Turnstile before the auth forms can be used.
 
 ## Authentication configuration
 
-Set these variables in `.env.local` for local development and in the matching
-Vercel environments. `NEXT_PUBLIC_SITE_URL` is a public, non-secret canonical
-origin (for example, `http://localhost:3000` locally and the HTTPS production
-origin in production). `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is the Cloudflare
-public site key. Do not put the Turnstile secret or a Supabase service-role key
-in the app.
+Set the public variables in `.env.local` for local development and in the
+matching Vercel environments. `NEXT_PUBLIC_SITE_URL` is a public, non-secret
+canonical origin (for example, `http://localhost:3000` locally and the HTTPS
+production origin in production). `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is the
+Cloudflare public site key. Keep all other values below server-only; do not put
+the Turnstile secret or a Supabase service-role key in browser code.
+
+The server-side email/password actions require:
+
+- `TURNSTILE_SECRET_KEY`: Cloudflare Turnstile secret used by the server to
+  verify password-update challenges. Supabase Auth separately verifies login,
+  signup, and recovery CAPTCHA tokens when its dashboard CAPTCHA setting is
+  enabled.
+- `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`: a Redis database's
+  REST endpoint and token, required for distributed rate limiting.
+- `AUTH_RATE_LIMIT_HMAC_KEY`: a random server-only secret of at least 32 bytes
+  used to derive pseudonymous rate-limit identifiers. Use a distinct key for
+  each deployment environment.
+
+The app does not provision an Upstash database. Upstash currently lists a free
+tier with 500K commands per month and pay-as-you-go pricing of $0.20 per 100K
+commands; usage beyond free limits may incur charges. Check current pricing and
+set a provider budget before enabling a paid plan. Limiter failures block these
+server actions rather than falling back to process-local counters.
 
 In Supabase Auth:
 
@@ -42,6 +60,41 @@ In Supabase Auth:
 The app implements email confirmation and recovery using server-side token-hash
 verification. `/auth/callback` exchanges PKCE authorization codes for Google
 sign-in.
+
+### Server-side auth controls
+
+Email/password login, signup, password recovery, and password update are
+submitted through server actions. The server validates and normalizes email
+addresses, enforces input sizes, derives the authenticated user from the
+Supabase session for password updates, and uses the existing publishable
+Supabase key and cookie session. Passwords are never stored by the application.
+The installed Supabase Auth SDK does not accept a CAPTCHA token on
+`updateUser`; that flow verifies Turnstile directly on the server. Login,
+signup, and recovery CAPTCHA tokens are sent to Supabase Auth for its server-side
+verification.
+
+The distributed limiter uses atomic Redis Lua `EVAL` scripts. Login permits up
+to five failed attempts per normalized-email-hash/trusted-IP pair in 15 minutes,
+then applies a 20-minute pair cooldown. A separate IP bucket limits password
+spraying to 30 failures in 15 minutes, followed by a 20-minute cooldown.
+Signup, recovery, and authenticated password-update requests have separate
+subject/IP limits. Redis keys contain HMAC-derived identifiers, not raw email
+addresses, passwords, user IDs, or IP addresses.
+
+**Important limitation:** Supabase Auth's public endpoint remains directly
+accessible. Requests made directly to Supabase bypass this application's
+custom Redis counters and password-update CAPTCHA check. Supabase's native
+Auth limits and dashboard CAPTCHA are additional provider-side controls, but
+they do not implement the application's exact five-failure account/IP cooldown.
+This project does not claim that the custom cooldown is globally enforced.
+Vercel client-IP extraction assumes requests reach Vercel directly; ensure a
+trusted proxy or alternate ingress is not bypassing that boundary.
+
+Configure these controls in Vercel and Supabase before enabling production
+authentication. In Supabase Auth, enable CAPTCHA with Cloudflare Turnstile,
+require email confirmation, and review native Auth rate limits. In Vercel, add
+the server-only Redis and Turnstile secrets for each environment. No Redis
+service is created by the application.
 
 ### Google sign-in
 

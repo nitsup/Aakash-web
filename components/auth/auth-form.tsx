@@ -2,9 +2,14 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { safeRedirectPath } from "@/lib/auth/redirects";
-import { getAppSiteUrl, getTurnstileSiteKey } from "@/lib/supabase/env";
-import { createClient } from "@/lib/supabase/client";
+import {
+  loginAction,
+  passwordUpdateAction,
+  recoveryAction,
+  signupAction,
+} from "@/app/actions/auth";
+import type { AuthActionResult } from "@/lib/auth/action-result";
+import { getTurnstileSiteKey } from "@/lib/supabase/env";
 import { GoogleSignInButton } from "./google-sign-in-button";
 import { TurnstileField } from "./turnstile-field";
 
@@ -22,6 +27,22 @@ const registrationResponse =
 const recoveryResponse =
   "If an account can receive a recovery email, it will arrive shortly.";
 
+function showActionResult(
+  result: AuthActionResult,
+  setErrorMessage: (value: string) => void,
+  setMessage: (value: string) => void,
+): result is Extract<AuthActionResult, { ok: true }> {
+  if (!result.ok) {
+    setErrorMessage(result.error);
+    return false;
+  }
+
+  if (result.message) {
+    setMessage(result.message);
+  }
+  return true;
+}
+
 export function AuthForm({ mode, nextPath, initialMessage }: AuthFormProps) {
   const [pending, setPending] = useState(false);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
@@ -30,16 +51,15 @@ export function AuthForm({ mode, nextPath, initialMessage }: AuthFormProps) {
   const [errorMessage, setErrorMessage] = useState("");
 
   const hasCaptchaKey = Boolean(getTurnstileSiteKey());
-  const hasSiteUrl = Boolean(process.env.NEXT_PUBLIC_SITE_URL);
   const needsEmail = mode !== "reset-password";
   const needsPassword = mode === "login" || mode === "signup";
   const needsConfirmation = mode === "signup" || mode === "reset-password";
-  const needsCaptcha = mode !== "reset-password";
-  const needsSiteUrl = mode === "signup" || mode === "forgot-password";
+  const needsCaptcha = true;
+  const needsSiteUrl = mode !== "login";
   const submitDisabled =
     pending ||
     (needsCaptcha && (!captchaToken || !hasCaptchaKey)) ||
-    (needsSiteUrl && !hasSiteUrl);
+    (needsSiteUrl && !process.env.NEXT_PUBLIC_SITE_URL);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -53,7 +73,6 @@ export function AuthForm({ mode, nextPath, initialMessage }: AuthFormProps) {
 
     const formData = new FormData(event.currentTarget);
     const form = event.currentTarget;
-    const email = String(formData.get("email") ?? "").trim().toLowerCase();
     const password = String(formData.get("password") ?? "");
     const confirmation = String(formData.get("confirmPassword") ?? "");
 
@@ -62,93 +81,47 @@ export function AuthForm({ mode, nextPath, initialMessage }: AuthFormProps) {
       return;
     }
 
+    formData.set("captchaToken", captchaToken ?? "");
+
     setPending(true);
     try {
-      const supabase = createClient();
-
       if (mode === "login") {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-          options: { captchaToken: captchaToken ?? undefined },
-        });
-
-        if (error || !data.user?.email_confirmed_at) {
-          if (data.user) {
-            await supabase.auth.signOut({ scope: "local" });
-          }
-          setErrorMessage("Email or password is incorrect.");
+        const result = await loginAction(formData, nextPath);
+        if (!showActionResult(result, setErrorMessage, setMessage)) {
           return;
         }
 
-        const destination = safeRedirectPath(nextPath, ["/account"], "/account");
-        window.location.assign(destination);
+        window.location.assign(result.redirectTo ?? "/account");
         return;
       }
 
       if (mode === "signup") {
-        const callback = new URL("/auth/confirm", getAppSiteUrl());
-        callback.searchParams.set("next", "/account");
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            emailRedirectTo: callback.toString(),
-            captchaToken: captchaToken ?? undefined,
-          },
-        });
-
-        if (error) {
-          setMessage(registrationResponse);
+        const result = await signupAction(formData);
+        if (!showActionResult(result, setErrorMessage, setMessage)) {
           return;
         }
 
-        if (data.session) {
-          const { error: signOutError } = await supabase.auth.signOut({
-            scope: "local",
-          });
-          if (signOutError) {
-            setMessage(registrationResponse);
-            return;
-          }
-        }
-
-        setMessage(registrationResponse);
         form.reset();
         return;
       }
 
       if (mode === "forgot-password") {
-        const callback = new URL("/auth/confirm", getAppSiteUrl());
-        callback.searchParams.set("next", "/reset-password");
-        const { error } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: callback.toString(),
-          captchaToken: captchaToken ?? undefined,
-        });
-
-        if (error) {
-          setMessage(recoveryResponse);
+        const result = await recoveryAction(formData);
+        if (!showActionResult(result, setErrorMessage, setMessage)) {
           return;
         }
 
-        setMessage(recoveryResponse);
         form.reset();
         return;
       }
 
-      const { error } = await supabase.auth.updateUser({ password });
-
-      if (error) {
-        setErrorMessage(genericFailure);
+      const result = await passwordUpdateAction(formData);
+      if (!showActionResult(result, setErrorMessage, setMessage)) {
         return;
       }
 
-      window.location.assign("/account");
-    } catch (error) {
-      if (!(error instanceof Error) || error.name !== "AuthRetryableFetchError") {
-        throw error;
-      }
-
+      window.location.assign(result.redirectTo ?? "/account");
+    } catch {
       if (mode === "signup") {
         setMessage(registrationResponse);
       } else if (mode === "forgot-password") {
@@ -245,10 +218,17 @@ export function AuthForm({ mode, nextPath, initialMessage }: AuthFormProps) {
           resetKey={captchaResetKey}
         />
       )}
-      {needsSiteUrl && !hasSiteUrl && (
+      {needsSiteUrl && !process.env.NEXT_PUBLIC_SITE_URL && (
         <p className="auth-error" role="alert">
           Authentication is not configured for this site.
         </p>
+      )}
+      {needsCaptcha && (
+        <input
+          type="hidden"
+          name="captchaToken"
+          value={captchaToken ?? ""}
+        />
       )}
 
       {errorMessage && (
